@@ -2,7 +2,8 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/binding/LevelEditorLayer.hpp>
-#include <Geode/binding/ButtonSprite.hpp>
+#include <Geode/binding/EditButtonBar.hpp>
+#include <Geode/binding/GameManager.hpp>
 
 using namespace geode::prelude;
 
@@ -100,26 +101,37 @@ class $modify(MyEditorUI, EditorUI) {
         return nullptr;
     }
 
-    CCNode* createToggleSprite() {
+    CCMenuItemSpriteExtra* createToggleNode() {
         bool enabled = Mod::get()->getSettingValue<bool>("enabled");
-        auto* spr = ButtonSprite::create(
-            enabled ? "ON" : "OFF",
-            "bigFont.fnt",
-            enabled ? "GJ_button_01.png" : "GJ_button_06.png",
-            0.6f
+        const char* spriteName = enabled ? "GJ_button_01.png" : "GJ_button_06.png";
+
+        auto* btn = this->getSpriteButton(
+            spriteName,
+            menu_selector(MyEditorUI::onToggleMod),
+            nullptr,
+            0.7f
         );
-        if (spr) {
-            spr->setScale(0.7f);
-        }
-        return spr;
+        if (!btn) return nullptr;
+
+        btn->setID("hold-options-toggle"_spr);
+        return btn;
     }
 
     void refreshToggleVisual() {
-        if (!m_fields->toggleBtn) return;
-        auto* spr = this->createToggleSprite();
-        if (!spr) return;
-        m_fields->toggleBtn->setNormalImage(spr);
-        m_fields->toggleBtn->setSelectedImage(spr);
+        if (!m_fields->toggleBtn || !m_fields->toggleBtn->getParent()) return;
+
+        auto* parent = m_fields->toggleBtn->getParent();
+        m_fields->toggleBtn->removeFromParent();
+        m_fields->toggleBtn = nullptr;
+
+        auto* newBtn = this->createToggleNode();
+        if (!newBtn) return;
+
+        m_fields->toggleBtn = newBtn;
+        parent->addChild(newBtn);
+        if (auto* menu = typeinfo_cast<CCMenu*>(parent)) {
+            menu->updateLayout();
+        }
     }
 
     void onToggleMod(CCObject*) {
@@ -137,17 +149,9 @@ class $modify(MyEditorUI, EditorUI) {
         auto* targetMenu = this->findTargetMenu();
         if (!targetMenu) return;
 
-        auto* spr = this->createToggleSprite();
-        if (!spr) return;
-
-        auto* btn = CCMenuItemSpriteExtra::create(
-            spr,
-            this,
-            menu_selector(MyEditorUI::onToggleMod)
-        );
+        auto* btn = this->createToggleNode();
         if (!btn) return;
 
-        btn->setID("hold-options-toggle"_spr);
         m_fields->toggleBtn = btn;
         targetMenu->addChild(btn);
         targetMenu->updateLayout();
@@ -157,5 +161,10 @@ class $modify(MyEditorUI, EditorUI) {
         if (!EditorUI::init(editorLayer)) return false;
         this->ensureToggleButton();
         return true;
+    }
+
+    void createMoveMenu() {
+        EditorUI::createMoveMenu();
+        this->ensureToggleButton();
     }
 };
