@@ -103,13 +103,20 @@ class $modify(MyEditorUI, EditorUI) {
 
     CCMenuItemSpriteExtra* createToggleNode() {
         bool enabled = Mod::get()->getSettingValue<bool>("enabled");
-        const char* spriteName = enabled ? "GJ_button_01.png" : "GJ_button_06.png";
+        const char* frameName = enabled ? "GJ_button_01.png" : "GJ_button_06.png";
 
-        auto* btn = this->getSpriteButton(
-            spriteName,
-            menu_selector(MyEditorUI::onToggleMod),
-            nullptr,
-            0.7f
+        auto* spr = CCSprite::createWithSpriteFrameName(frameName);
+        if (!spr) {
+            spr = CCSprite::createWithSpriteFrameName("GJ_button_01.png");
+        }
+        if (!spr) return nullptr;
+
+        spr->setScale(0.75f);
+
+        auto* btn = CCMenuItemSpriteExtra::create(
+            spr,
+            this,
+            menu_selector(MyEditorUI::onToggleMod)
         );
         if (!btn) return nullptr;
 
