@@ -1,8 +1,8 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <Geode/binding/LevelEditorLayer.hpp>
 #include <Geode/binding/ButtonSprite.hpp>
-#include <Geode/binding/GameManager.hpp>
 
 using namespace geode::prelude;
 
@@ -84,8 +84,11 @@ class $modify(MyPlayerObject, PlayerObject) {
 };
 
 class $modify(MyEditorUI, EditorUI) {
+    struct Fields {
+        CCMenuItemSpriteExtra* toggleBtn = nullptr;
+    };
 
-    CCMenu* findEditButtonsMenu() {
+    CCMenu* findTargetMenu() {
         if (auto* scrollLayer = this->getChildByIDRecursive("alphalaneous.editortab_api/edit-button-scroll-layer")) {
             if (auto* editButtons = typeinfo_cast<CCMenu*>(scrollLayer->getChildByIDRecursive("edit-buttons"))) {
                 return editButtons;
@@ -97,78 +100,62 @@ class $modify(MyEditorUI, EditorUI) {
         return nullptr;
     }
 
-    void updateToggleButton(CCMenuItemSpriteExtra* btn) {
+    CCNode* createToggleSprite() {
         bool enabled = Mod::get()->getSettingValue<bool>("enabled");
-
         auto* spr = ButtonSprite::create(
             enabled ? "ON" : "OFF",
             "bigFont.fnt",
             enabled ? "GJ_button_01.png" : "GJ_button_06.png",
             0.6f
         );
-        spr->setScale(0.7f);
-
-        btn->setNormalImage(spr);
-        btn->setSelectedImage(spr);
+        if (spr) {
+            spr->setScale(0.7f);
+        }
+        return spr;
     }
 
-    void onToggleMod(CCObject* sender) {
+    void refreshToggleVisual() {
+        if (!m_fields->toggleBtn) return;
+        auto* spr = this->createToggleSprite();
+        if (!spr) return;
+        m_fields->toggleBtn->setNormalImage(spr);
+        m_fields->toggleBtn->setSelectedImage(spr);
+    }
+
+    void onToggleMod(CCObject*) {
         bool current = Mod::get()->getSettingValue<bool>("enabled");
         Mod::get()->setSettingValue("enabled", !current);
-
-        if (auto* btn = typeinfo_cast<CCMenuItemSpriteExtra*>(sender)) {
-            this->updateToggleButton(btn);
-        }
+        this->refreshToggleVisual();
     }
 
-    void addToggleButton() {
-        auto* existing = this->getChildByIDRecursive("hold-options-toggle"_spr);
-        if (existing) return;
+    void ensureToggleButton() {
+        if (this->getChildByIDRecursive("hold-options-toggle"_spr)) {
+            this->refreshToggleVisual();
+            return;
+        }
 
-        bool enabled = Mod::get()->getSettingValue<bool>("enabled");
+        auto* targetMenu = this->findTargetMenu();
+        if (!targetMenu) return;
 
-        auto* spr = ButtonSprite::create(
-            enabled ? "ON" : "OFF",
-            "bigFont.fnt",
-            enabled ? "GJ_button_01.png" : "GJ_button_06.png",
-            0.6f
-        );
-        spr->setScale(0.7f);
+        auto* spr = this->createToggleSprite();
+        if (!spr) return;
 
         auto* btn = CCMenuItemSpriteExtra::create(
             spr,
             this,
             menu_selector(MyEditorUI::onToggleMod)
         );
+        if (!btn) return;
+
         btn->setID("hold-options-toggle"_spr);
-
-        if (auto* editButtons = this->findEditButtonsMenu()) {
-            editButtons->addChild(btn);
-            editButtons->updateLayout();
-            return;
-        }
-
-        if (m_editButtonBar && m_editButtonBar->m_buttonArray) {
-            m_editButtonBar->m_buttonArray->addObject(btn);
-
-            auto* gm = GameManager::sharedState();
-            int rows = gm ? gm->getIntGameVariable("0049") : 2;
-            int columns = gm ? gm->getIntGameVariable("0050") : 6;
-            if (rows <= 0) rows = 2;
-            if (columns <= 0) columns = 6;
-
-            m_editButtonBar->reloadItems(rows, columns);
-        }
+        m_fields->toggleBtn = btn;
+        targetMenu->addChild(btn);
+        targetMenu->updateLayout();
     }
 
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
-        this->addToggleButton();
+        this->ensureToggleButton();
         return true;
-    }
-
-    void createMoveMenu() {
-        EditorUI::createMoveMenu();
-        this->addToggleButton();
     }
 };
